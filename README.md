@@ -93,7 +93,7 @@ The `settings.json` file and database files (`*.db`) are not included in the Git
 
 ## Tests
 
-Tests will be added in week 10!
+Run the tests with `python -m pytest`.
 
 ## Project structure
 
