@@ -1,4 +1,4 @@
-"""DB access for the trade log"""
+"""Database access for the trade log"""
 
 import sqlite3
 from datetime import date
@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS instrument (
     ticker  TEXT NOT NULL UNIQUE,
     name    TEXT NOT NULL
 );
+
 
 CREATE TABLE IF NOT EXISTS trade (
     id             INTEGER PRIMARY KEY,
@@ -27,87 +28,133 @@ CREATE TABLE IF NOT EXISTS trade (
 
 
 class InstrumentNotFoundError(Exception):
-    """Exception when there is no instrument with the given id."""
+    """Raised when an instrument cannot be found."""
 
 
 class DuplicateTickerError(Exception):
-    """Exception when an instrument with the same ticker already exists."""
+    """Raised when the ticker already exists."""
 
 
 class InsufficientQuantityError(Exception):
-    """Exception when a sale is larger than the quantity held."""
+    """Raised when there are not enough units to sell."""
 
 
 class TradeLog:
-    """Owns a connection to a trade-log database."""
+    """Class for working with the trade database."""
 
     def __init__(self, connection):
-        """Take an open connection, switch on foreign keys and create the tables."""
+        """Start the database and create the tables if needed."""
+
         self._connection = connection
 
-        # foreign keys are off by default in SQLite, on every new connection
+        # Foreign keys are normally disabled in SQLite.
+        # So we enable them here.
+
         self._connection.execute("PRAGMA foreign_keys = ON")
+
         self._connection.executescript(SCHEMA)
 
-
-    # ---------- instruments ----------
+    # ------------------ instruments ------------------
 
     def add_instrument(self, ticker, name):
-        """Insert an instrument and return it, with its new id."""
-        # 'webn' and ' WEBN' must be the same ticker, or UNIQUE cannot protect us
+        """Add a new instrument to the database."""
+
+        # Write the ticker in capitals without spaces, so 'webn' and ' WEBN'
+        # count as the same ticker and UNIQUE can refuse the second one
         ticker = ticker.strip().upper()
 
-        query = "INSERT INTO instrument (ticker, name) VALUES (?, ?)"
+        query = """
+        INSERT INTO instrument (ticker, name)
+        VALUES (?, ?)
+        """
+
         try:
             with self._connection:
                 cursor = self._connection.execute(query, (ticker, name))
+
         except sqlite3.IntegrityError:
-            raise DuplicateTickerError(f"There is already an instrument {ticker}.")
+            raise DuplicateTickerError(
+                f"There is already an instrument {ticker}."
+            )
 
         return Instrument(cursor.lastrowid, ticker, name)
 
     def get_instrument(self, instrument_id):
-        """Return the instrument with this id, or raise InstrumentNotFoundError."""
-        query = "SELECT id, ticker, name FROM instrument WHERE id = ?"
-        row = self._connection.execute(query, (instrument_id,)).fetchone()
+        """Get one instrument using its id."""
+
+        query = """
+        SELECT id, ticker, name
+        FROM instrument
+        WHERE id = ?
+        """
+
+        row = self._connection.execute(
+            query, (instrument_id,)
+        ).fetchone()
 
         if row is None:
-            raise InstrumentNotFoundError(f"There is no instrument {instrument_id}.")
+            raise InstrumentNotFoundError(
+                f"There is no instrument {instrument_id}."
+            )
+
         return Instrument(*row)
 
     def all_instruments(self):
-        """Return every instrument as a list of Instrument objects, sorted by ticker."""
-        query = "SELECT id, ticker, name FROM instrument ORDER BY ticker"
+        """Get all instruments from the database."""
+
+        query = """
+        SELECT id, ticker, name
+        FROM instrument
+        ORDER BY ticker
+        """
+
         rows = self._connection.execute(query).fetchall()
 
         return [Instrument(*row) for row in rows]
 
-
-    # ---------- trades ----------
+    # ------------------ trades ------------------
 
     def quantity_held(self, instrument_id):
-        """Return how many units of an instrument are held: bought minus sold."""
+        """Calculate how many units are currently owned."""
+
         query = """
             SELECT side, SUM(quantity)
             FROM trade
             WHERE instrument_id = ?
             GROUP BY side
         """
-        rows = self._connection.execute(query, (instrument_id,)).fetchall()
 
-        totals = dict(rows)  # for example {'BUY': 3, 'SELL': 1}
-        # get with 0: an instrument that was never sold has no 'SELL' key
-        return totals.get("BUY", 0) - totals.get("SELL", 0)
+        rows = self._connection.execute(
+            query, (instrument_id,)
+        ).fetchall()
 
-    def add_trade(self, instrument_id, side, quantity, price, broker_fee, tax, broker, day=None):
-        """Record a buy or a sell and return it as a Trade."""
-        self.get_instrument(instrument_id)  # raises if there is no such instrument
+        # For example {"BUY": 3, "SELL": 1}
+        totals = dict(rows)
 
+        # Use get() with 0: an instrument that was never sold has no "SELL" key
+        bought = totals.get("BUY", 0)
+        sold = totals.get("SELL", 0)
+
+        return bought - sold
+
+    def add_trade(self, instrument_id, side, quantity, price,
+                  broker_fee, tax, broker, day=None):
+        """Add a buy or sell transaction."""
+
+        # First check if the instrument exists
+        self.get_instrument(instrument_id)
+
+        # Check if there are enough units when selling
         if side == "SELL":
-            held = self.quantity_held(instrument_id)
-            if quantity > held:
-                raise InsufficientQuantityError(f"Cannot sell {quantity}: only {held} held.")
 
+            held = self.quantity_held(instrument_id)
+
+            if quantity > held:
+                raise InsufficientQuantityError(
+                    f"Cannot sell {quantity}: only {held} held."
+                )
+
+        # Use today's date when no date was given
         day = day or date.today()
 
         query = """
@@ -115,73 +162,150 @@ class TradeLog:
                                broker_fee, tax, broker)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """
-        values = (instrument_id, day.isoformat(), side, quantity, price,
-                  broker_fee, tax, broker)
+
+        values = (
+            instrument_id,
+            day.isoformat(),
+            side,
+            quantity,
+            price,
+            broker_fee,
+            tax,
+            broker
+        )
+
         with self._connection:
             cursor = self._connection.execute(query, values)
 
-        return Trade(cursor.lastrowid, instrument_id, day, side, quantity,
-                     price, broker_fee, tax, broker)
+        return Trade(
+            cursor.lastrowid,
+            instrument_id,
+            day,
+            side,
+            quantity,
+            price,
+            broker_fee,
+            tax,
+            broker
+        )
 
     def trades_for(self, instrument_id):
-        """Return every trade of an instrument as a list of Trade objects, oldest first."""
+        """Get all trades for one instrument."""
+
         query = """
-            SELECT id, instrument_id, day, side, quantity, price, broker_fee, tax, broker
+            SELECT id, instrument_id, day, side, quantity, price,
+                   broker_fee, tax, broker
             FROM trade
             WHERE instrument_id = ?
             ORDER BY day, id
         """
-        rows = self._connection.execute(query, (instrument_id,)).fetchall()
+
+        rows = self._connection.execute(
+            query, (instrument_id,)
+        ).fetchall()
 
         trades = []
+
         for row in rows:
+
             trade = Trade(*row)
-            # the day comes back as ISO text: SQLite has no date type
+
+            # The date is saved as text in SQLite.
+            # Convert it back to a date object.
+
             trade.day = date.fromisoformat(trade.day)
+
             trades.append(trade)
+
         return trades
 
 
 def main():
-    """Try the trade log: one row in each table, read back, and every exception raised."""
+    """Test the different functions of the trade log."""
+
     connection = sqlite3.connect(":memory:")
+
     try:
+
         log = TradeLog(connection)
 
-        # sample values, not real ones. ;-)
-        webn = log.add_instrument("webn", "Amundi Prime All Country World UCITS ETF Acc")
-        trade = log.add_trade(webn.id, "BUY", 3, 120.50, 1.00, 0.43, "MeDirect",
-                              date(2026, 11, 2))
+        # Example instrument and trade
+        # These are just test values.
+
+        webn = log.add_instrument(
+            "webn",
+            "Amundi Prime All Country World UCITS ETF Acc"
+        )
+
+        trade = log.add_trade(
+            webn.id,
+            "BUY",
+            3,
+            120.50,
+            1.00,
+            0.43,
+            "MeDirect",
+            date(2026, 11, 2)
+        )
+
+        # Show the instrument and its trades
+
         print(log.get_instrument(webn.id))
+
         print(log.trades_for(webn.id))
+
         print(f"Held: {log.quantity_held(webn.id)} {webn.ticker}")
+
         print(f"Total of trade {trade.id}: € {trade.total():.2f}")
+
         print()
+
+        # Test what happens when an instrument does not exist
 
         try:
             log.get_instrument(99)
+
         except InstrumentNotFoundError as e:
             print(e)
 
+        # Test adding a trade for an instrument that does not exist
+
         try:
-            log.add_trade(99, "BUY", 1, 100.0, 1.00, 0.12, "MeDirect")
+            log.add_trade(
+                99, "BUY", 1, 100.0, 1.00, 0.12, "MeDirect"
+            )
+
         except InstrumentNotFoundError as e:
             print(e)
+
+        # Test adding the same ticker twice
 
         try:
             log.add_instrument("WEBN", "Same ticker, again")
+
         except DuplicateTickerError as e:
             print(e)
 
+        # Test selling more units than we own
+
         try:
-            log.add_trade(webn.id, "SELL", 5, 125.00, 1.00, 0.75, "MeDirect")
+            log.add_trade(
+                webn.id, "SELL", 5, 125.00, 1.00, 0.75, "MeDirect"
+            )
+
         except InsufficientQuantityError as e:
             print(e)
 
+        # Test adding a trade with an invalid quantity
+
         try:
-            log.add_trade(webn.id, "BUY", 0, 120.00, 1.00, 0.00, "MeDirect")
+            log.add_trade(
+                webn.id, "BUY", 0, 120.00, 1.00, 0.00, "MeDirect"
+            )
+
         except sqlite3.IntegrityError as e:
             print(f"Refused: {e}")
+
     finally:
         connection.close()
 
