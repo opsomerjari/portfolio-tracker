@@ -1,8 +1,9 @@
-"""Database access for the trade log"""
+"""DB access for the trade log"""
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import date
+
+from portfolio_tracker.models import Instrument, Trade
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS instrument (
@@ -37,36 +38,6 @@ class InsufficientQuantityError(Exception):
     """Exception when a sale is larger than the quantity held."""
 
 
-@dataclass
-class Instrument:
-    """One ETF or a regular share."""
-    id: int
-    ticker: str
-    name: str
-
-
-@dataclass
-class Trade:
-    """One buy or sell order of an instrument."""
-    id: int
-    instrument_id: int
-    day: date
-    side: str
-    quantity: int
-    price: float
-    broker_fee: float
-    tax: float
-    broker: str
-
-    def total(self):
-        """Return what the trade cost (buy) or brought in (sell), fees and tax included."""
-        amount = self.quantity * self.price
-        if self.side == "BUY":
-            return amount + self.broker_fee + self.tax
-        # on a sale the costs come off what you receive
-        return amount - self.broker_fee - self.tax
-
-
 class TradeLog:
     """Owns a connection to a trade-log database."""
 
@@ -77,6 +48,7 @@ class TradeLog:
         # foreign keys are off by default in SQLite, on every new connection
         self._connection.execute("PRAGMA foreign_keys = ON")
         self._connection.executescript(SCHEMA)
+
 
     # ---------- instruments ----------
 
@@ -109,6 +81,7 @@ class TradeLog:
         rows = self._connection.execute(query).fetchall()
 
         return [Instrument(*row) for row in rows]
+
 
     # ---------- trades ----------
 
