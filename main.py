@@ -1,9 +1,10 @@
-"""Start the portfolio tracker: read the settings, open the database, show what is in it."""
+"""Start the portfolio tracker: read the settings, open the database, start the menu."""
 
 import json
 import sqlite3
 import sys
 
+from portfolio_tracker.cli import run_menu
 from portfolio_tracker.database import TradeLog
 
 SETTINGS_FILE = "settings.json"
@@ -16,7 +17,7 @@ def load_settings(filename):
 
 
 def main():
-    """Read the settings, open the database and print an overview of the instruments."""
+    """Read the settings, open the database and start the menu."""
     try:
         settings = load_settings(SETTINGS_FILE)
         database = settings["database"]
@@ -44,15 +45,15 @@ def main():
 
     try:
         log = TradeLog(connection)
-        instruments = log.all_instruments()
-        print(f"Database {database}: {len(instruments)} instrument(s).")
-        for instrument in instruments:
-            held = log.quantity_held(instrument.id)
-            print(f"  {instrument.ticker:<8} {held:>6} held   {instrument.name}")
+        run_menu(log)
 
     except sqlite3.Error as e:
         print(f"Cannot use database {database}: {e}")
         sys.exit(1)
+
+    # Ctrl+C (or Ctrl+Z on Windows) stops the program without a traceback
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped.")
 
     finally:
         connection.close()
