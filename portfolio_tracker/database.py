@@ -39,6 +39,10 @@ class InsufficientQuantityError(Exception):
     """Raised when there are not enough units to sell."""
 
 
+class TradeNotFoundError(Exception):
+    """Raised when a trade cannot be found."""
+
+
 class TradeLog:
     """Class for working with the trade database."""
 
@@ -111,6 +115,30 @@ class TradeLog:
         rows = self._connection.execute(query).fetchall()
 
         return [Instrument(*row) for row in rows]
+
+    def get_instrument_by_ticker(self, ticker):
+        """Get one instrument using its ticker."""
+
+        # Tickers are stored in capitals (see add_instrument),
+        # so 'webn' typed by the user must become 'WEBN' here too
+        ticker = ticker.strip().upper()
+
+        query = """
+        SELECT id, ticker, name
+        FROM instrument
+        WHERE ticker = ?
+        """
+
+        row = self._connection.execute(
+            query, (ticker,)
+        ).fetchone()
+
+        if row is None:
+            raise InstrumentNotFoundError(
+                f"There is no instrument {ticker}."
+            )
+
+        return Instrument(*row)
 
     # ------------------ trades ------------------
 
@@ -218,6 +246,49 @@ class TradeLog:
             trades.append(trade)
 
         return trades
+
+    def delete_trade(self, trade_id):
+        """Delete one trade using its id and return the deleted trade."""
+
+        query = """
+            SELECT id, instrument_id, day, side, quantity, price,
+                   broker_fee, tax, broker
+            FROM trade
+            WHERE id = ?
+        """
+
+        row = self._connection.execute(
+            query, (trade_id,)
+        ).fetchone()
+
+        if row is None:
+            raise TradeNotFoundError(
+                f"There is no trade {trade_id}."
+            )
+
+        trade = Trade(*row)
+        trade.day = date.fromisoformat(trade.day)
+
+        # Deleting a buy must not leave more units sold than bought
+        if trade.side == "BUY":
+
+            held = self.quantity_held(trade.instrument_id)
+
+            if trade.quantity > held:
+                raise InsufficientQuantityError(
+                    f"Cannot delete this buy of {trade.quantity}: "
+                    f"only {held} held, the rest was already sold."
+                )
+
+        query = """
+            DELETE FROM trade
+            WHERE id = ?
+        """
+
+        with self._connection:
+            self._connection.execute(query, (trade_id,))
+
+        return trade
 
 
 def main():
