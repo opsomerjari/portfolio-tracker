@@ -9,14 +9,15 @@ For each transaction, the program saves information like the ticker, price, quan
 ## What can the program do?
 
 **Already implemented:**
-- Add instruments with a ticker and name.
-- Save buy and sell transactions in a SQLite database.
+- Add instruments (ETFs or shares) with a ticker and name.
+- Add buy and sell orders, with price, broker fee, TOB, broker and date.
 - Check if I have enough units before selling.
-- Show all instruments and how many units I own.
+- Show my portfolio: units held, average purchase price (costs included) and invested amount.
+- Show all trades of one instrument.
+- Delete a trade.
+- Export the current portfolio to a CSV file.
 
 **Still planned:**
-- Add, edit and delete transactions using a menu.
-- Export a CSV file with an overview of my portfolio. This will include the number of units, average purchase price and total invested amount.
 - Export a CSV file with the broker fees and TOB for each year.
 
 ## Getting started
@@ -82,6 +83,27 @@ You need Python 3.10 or newer to run this project. The test package (pytest 9) d
    python main.py
    ```
 
+## How to use it
+
+After `python main.py` you see this menu:
+
+```text
+1. Add an instrument
+2. Add an order (buy/sell)
+3. Show my portfolio
+4. Show the trades for a specific instrument
+5. Delete a trade
+6. Export current portfolio to a CSV file
+0. Quit program
+```
+
+Type the number of an option and press Enter. A few things to know:
+- Add an instrument (option 1) before you add an order for it.
+- Amounts can be typed with a point or a comma: `120.50` and `120,50` both work.
+- Leave the date empty to use today's date.
+- Option 4 shows the id of every trade. You need that id to delete a trade with option 5.
+- Option 6 asks for a file name. Leave it empty to write `portfolio.csv` in the folder where you run `main.py`.
+
 ## Database settings
 
 The `settings.json` file contains the location of the SQLite database.
@@ -119,6 +141,8 @@ The tests currently check:
 - If an instrument can be added and read again, with its ticker in capitals.
 - If the number of units held is calculated correctly (bought units minus sold units).
 - If selling more units than you own is refused.
+- If deleting a buy that was partly sold is refused.
+- If the average price in the portfolio overview includes the broker fee and TOB.
 
 ## Project structure
 
@@ -128,13 +152,15 @@ The project currently has this folder and file structure:
 portfolio-tracker/
 ├── portfolio_tracker/
 │   ├── __init__.py
+│   ├── cli.py               The menu: all input() and print(), no SQL
 │   ├── database.py          Handles the database connection and SQL queries
-│   └── models.py            Contains the Instrument and Trade classes
+│   ├── models.py            Contains the Instrument and Trade classes
+│   └── reports.py           The portfolio overview and the CSV export
 ├── tests/
 │   └── test_database.py     Tests for the database
-├── main.py                  Starts the program and reads the settings
+├── main.py                  Reads the settings, opens the database and starts the menu
 ├── settings.example.json    Example settings file
 ├── requirements.txt         Required Python packages
-├── .gitignore               Keeps .venv/, settings.json and *.db out of Git
+├── .gitignore               Keeps .venv/, settings.json, *.db and *.csv out of Git
 └── README.md
 ```

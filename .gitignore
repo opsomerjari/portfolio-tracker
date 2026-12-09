@@ -1,5 +1,6 @@
 .venv/
 settings.json
 *.db
+*.csv
 __pycache__/
 .spyproject/
