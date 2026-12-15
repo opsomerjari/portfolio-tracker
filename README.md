@@ -12,7 +12,7 @@ For each transaction, the program saves information like the ticker, price, quan
 
 The full demo video (about 3.5 minutes) shows a fresh clone, the tests and every menu option, including what happens with wrong input:
 
----
+https://github.com/user-attachments/assets/ee879d4b-0c6a-4d08-b29b-f102ba04c5ec
 
 ## What can the program do?
 
