@@ -2,9 +2,9 @@
 
 This is a Python project I made to keep track of my stock and ETF transactions. You can save your purchases and sales in a SQLite database.
 
-For each transaction, the program saves information like the ticker, price, quantity, broker fee and Belgian stock exchange tax (TOB). This way I can see what I have bought and sold and how many units I currently own.
+For each transaction, the program saves information like the ticker, price, quantity, broker fee and Belgian stock exchange tax (TOB). This way I can see what I have bought and sold, how many units I currently own and what I paid for them.
 
-**Status:** Work in progress (V3R501, Programming in Python).
+**Status:** Course project for V3R501, Programming in Python (VIVES).
 
 ## What can the program do?
 
@@ -14,6 +14,7 @@ For each transaction, the program saves information like the ticker, price, quan
 - Check if I have enough units before selling.
 - Show my portfolio: units held, average purchase price (costs included) and invested amount.
 - Show all trades of one instrument.
+- Edit the price, costs, broker and date of a trade.
 - Delete a trade.
 - Export the current portfolio to a CSV file.
 
@@ -102,7 +103,7 @@ Type the number of an option and press Enter. A few things to know:
 - Add an instrument (option 1) before you add an order for it.
 - Amounts can be typed with a point or a comma: `120.50` and `120,50` both work.
 - Leave the date empty to use today's date.
-- Option 4 shows the id of every trade. You need that id to delete a trade with option 5.
+- Option 4 shows the id of every trade. You need that id to delete a trade (option 5) or to edit it (option 7).
 - Option 6 asks for a file name. Leave it empty to write `portfolio.csv` in the folder where you run `main.py`.
 - Option 7 changes the price, costs, broker and date of a trade. To change buy/sell or the quantity, delete the trade (option 5) and add it again.
 
@@ -125,6 +126,30 @@ Some things to know:
 
 The `settings.json` file and database files (`*.db`) are not included in the GitHub repository.
 
+## Database structure
+
+The database has two tables. One instrument can have many trades.
+
+```text
+instrument
+  id          INTEGER  primary key
+  ticker      TEXT     unique, stored in capitals (for example WEBN)
+  name        TEXT
+
+trade
+  id             INTEGER  primary key
+  instrument_id  INTEGER  refers to instrument (id)
+  day            TEXT     date as YYYY-MM-DD
+  side           TEXT     'BUY' or 'SELL'
+  quantity       INTEGER  whole units, greater than 0
+  price          REAL     price per unit in EUR, greater than 0
+  broker_fee     REAL     in EUR, 0 or more
+  tax            REAL     stock exchange tax (TOB) in EUR, 0 or more
+  broker         TEXT     for example MeDirect
+```
+
+The tables are created by the program itself (see `SCHEMA` in `portfolio_tracker/database.py`), so the database can always be made again.
+
 ## Tests
 
 The project uses pytest to run the tests. It is installed together with the other packages from `requirements.txt`.
@@ -137,7 +162,7 @@ python -m pytest
 
 Use `python -m pytest` instead of just `pytest`. This makes sure Python can find the `portfolio_tracker` package.
 
-The tests use a temporary database in memory. This means that my own database is not changed when running the tests.
+The tests use a temporary database in memory, and the CSV test writes to a temporary folder (`tmp_path`). This means that my own database and files are not changed when running the tests.
 
 The tests currently check:
 - If an instrument can be added and read again, with its ticker in capitals.
@@ -145,10 +170,13 @@ The tests currently check:
 - If selling more units than you own is refused.
 - If deleting a buy that was partly sold is refused.
 - If the average price in the portfolio overview includes the broker fee and TOB.
+- If an updated trade has the new values, and keeps its side and quantity.
+- If updating a trade that does not exist is refused.
+- If the CSV export writes a header and one row per instrument.
 
 ## Project structure
 
-The project currently has this folder and file structure:
+The project has this folder and file structure:
 
 ```text
 portfolio-tracker/
@@ -159,7 +187,7 @@ portfolio-tracker/
 │   ├── models.py            Contains the Instrument and Trade classes
 │   └── reports.py           The portfolio overview and the CSV export
 ├── tests/
-│   └── test_database.py     Tests for the database
+│   └── test_database.py     Tests for the database, the overview and the CSV export
 ├── main.py                  Reads the settings, opens the database and starts the menu
 ├── settings.example.json    Example settings file
 ├── requirements.txt         Required Python packages
