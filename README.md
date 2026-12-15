@@ -94,6 +94,7 @@ After `python main.py` you see this menu:
 4. Show the trades for a specific instrument
 5. Delete a trade
 6. Export current portfolio to a CSV file
+7. Edit a trade
 0. Quit program
 ```
 
@@ -103,6 +104,7 @@ Type the number of an option and press Enter. A few things to know:
 - Leave the date empty to use today's date.
 - Option 4 shows the id of every trade. You need that id to delete a trade with option 5.
 - Option 6 asks for a file name. Leave it empty to write `portfolio.csv` in the folder where you run `main.py`.
+- Option 7 changes the price, costs, broker and date of a trade. To change buy/sell or the quantity, delete the trade (option 5) and add it again.
 
 ## Database settings
 
