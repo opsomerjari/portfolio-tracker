@@ -17,6 +17,7 @@ MENU = """
 4. Show the trades for a specific instrument
 5. Delete a trade
 6. Export current portfolio to a CSV file
+7. Edit a trade
 0. Quit program
 """
 
@@ -262,6 +263,39 @@ def export_portfolio(log):
         print(f"Cannot write {filename}: {e}")
 
 
+def edit_trade(log):
+    """Menu option 7: change the price, costs, broker and date of a trade."""
+
+    print("Tip: option 4 shows the id of every trade.")
+    trade_id = ask_whole_number("Id of the trade to edit: ")
+
+    # Look the trade up first, so the user does not type everything for nothing
+    try:
+        trade = log.get_trade(trade_id)
+
+    except TradeNotFoundError as e:
+        print(e)
+        return
+
+    print(f"Now: {trade.side} {trade.quantity} on {trade.day}, "
+          f"price {trade.price:.2f}, fee {trade.broker_fee:.2f}, "
+          f"TOB {trade.tax:.2f}, broker {trade.broker}.")
+    print("Type the new values. Side and quantity stay the same.")
+
+    price = ask_amount("Price per unit (EUR): ", zero_allowed=False)
+    broker_fee = ask_amount("Broker fee (EUR): ", zero_allowed=True)
+    tax = ask_amount("Stock exchange tax / TOB (EUR): ", zero_allowed=True)
+    broker = ask_text("Broker: ")
+    day = ask_day()
+
+    try:
+        log.update_trade(trade_id, price, broker_fee, tax, broker, day)
+        print(f"Trade {trade_id} is updated.")
+
+    except TradeNotFoundError as e:
+        print(e)
+
+
 # ------------------ the main loop ------------------
 
 def run_menu(log):
@@ -286,5 +320,7 @@ def run_menu(log):
             delete_trade(log)
         elif choice == "6":
             export_portfolio(log)
+        elif choice == "7":
+            edit_trade(log)
         else:
             print("Unknown choice, please type a number from the menu.")
