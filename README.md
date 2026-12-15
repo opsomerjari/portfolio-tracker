@@ -80,9 +80,11 @@ You need Python 3.10 or newer to run this project. The test package (pytest 9) d
    python main.py
    ```
 
+   In the Spyder console, use `%run main.py` instead.
+
 ## How to use it
 
-After `python main.py` you see this menu:
+When the program starts, you see this menu:
 
 ```text
 1. Add an instrument
