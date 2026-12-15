@@ -10,7 +10,7 @@ from portfolio_tracker.database import (
     TradeLog,
     TradeNotFoundError,
 )
-from portfolio_tracker.reports import portfolio_overview
+from portfolio_tracker.reports import export_csv, portfolio_overview
 
 
 @pytest.fixture
@@ -101,3 +101,19 @@ def test_an_updated_trade_has_the_new_values(log):
 def test_updating_a_trade_that_does_not_exist_raises(log):
     with pytest.raises(TradeNotFoundError):
         log.update_trade(99, 120.00, 1.00, 0.43, "MeDirect", date(2026, 11, 2))
+
+
+# nr 8
+def test_export_csv_writes_a_header_and_one_row(log, tmp_path):
+    webn = log.add_instrument("WEBN", "Amundi Prime All Country World")
+    log.add_trade(webn.id, "BUY", 3, 120.50, 1.00, 0.43, "MeDirect",
+                  date(2026, 11, 2))
+    path = tmp_path / "portfolio.csv"
+
+    export_csv(portfolio_overview(log), path)
+
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+
+    assert lines[0] == "ticker,name,units held,average price,invested"
+    assert lines[1].startswith("WEBN,")
