@@ -6,6 +6,14 @@ For each transaction, the program saves information like the ticker, price, quan
 
 **Status:** Course project for V3R501, Programming in Python (VIVES).
 
+![Portfolio Tracker demo: selling too much is refused, portfolio overview and editing a trade](docs/demo.gif)
+
+## Demo
+
+The full demo video (about 3.5 minutes) shows a fresh clone, the tests and every menu option, including what happens with wrong input:
+
+---
+
 ## What can the program do?
 
 - Add instruments (ETFs or shares) with a ticker and name.
@@ -186,6 +194,8 @@ portfolio-tracker/
 │   └── reports.py           The portfolio overview and the CSV export
 ├── tests/
 │   └── test_database.py     Tests for the database, the overview and the CSV export
+├── docs/
+│   └── demo.gif             Short demo of the program (shown at the top of this README)
 ├── main.py                  Reads the settings, opens the database and starts the menu
 ├── settings.example.json    Example settings file
 ├── requirements.txt         Required Python packages
