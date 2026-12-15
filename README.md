@@ -8,7 +8,6 @@ For each transaction, the program saves information like the ticker, price, quan
 
 ## What can the program do?
 
-**Already implemented:**
 - Add instruments (ETFs or shares) with a ticker and name.
 - Add buy and sell orders, with price, broker fee, TOB, broker and date.
 - Check if I have enough units before selling.
@@ -17,9 +16,6 @@ For each transaction, the program saves information like the ticker, price, quan
 - Edit the price, costs, broker and date of a trade.
 - Delete a trade.
 - Export the current portfolio to a CSV file.
-
-**Still planned:**
-- Export a CSV file with the broker fees and TOB for each year.
 
 ## Getting started
 
