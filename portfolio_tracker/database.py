@@ -290,6 +290,54 @@ class TradeLog:
 
         return trade
 
+    def get_trade(self, trade_id):
+        """Get one trade using its id."""
+
+        query = """
+            SELECT id, instrument_id, day, side, quantity, price,
+                   broker_fee, tax, broker
+            FROM trade
+            WHERE id = ?
+        """
+
+        row = self._connection.execute(
+            query, (trade_id,)
+        ).fetchone()
+
+        if row is None:
+            raise TradeNotFoundError(
+                f"There is no trade {trade_id}."
+            )
+
+        trade = Trade(*row)
+        trade.day = date.fromisoformat(trade.day)
+
+        return trade
+
+    def update_trade(self, trade_id, price, broker_fee, tax, broker, day):
+        """Change the price, costs, broker and date of one trade."""
+
+        # Side and quantity cannot be changed here: that could break
+        # the check that you never sell more than you hold.
+        # To change those, delete the trade and add it again.
+
+        query = """
+            UPDATE trade
+            SET price = ?, broker_fee = ?, tax = ?, broker = ?, day = ?
+            WHERE id = ?
+        """
+
+        values = (price, broker_fee, tax, broker, day.isoformat(), trade_id)
+
+        with self._connection:
+            cursor = self._connection.execute(query, values)
+
+        # rowcount is 0 when no row has this id
+        if cursor.rowcount == 0:
+            raise TradeNotFoundError(
+                f"There is no trade {trade_id}."
+            )
+
 
 def main():
     """Test the different functions of the trade log."""
